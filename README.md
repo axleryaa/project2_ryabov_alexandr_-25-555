@@ -96,21 +96,10 @@ info <table>
 poetry run ruff check .
 ```
 
-- **Тесты**:
-
-```bash
-poetry run pytest -q
-```
-
-- **Покрытие**:
-
-```bash
-poetry run pytest --cov=primitive_db --cov-report=term-missing
-```
-
 ### Demo (asciinema)
 
-Добавьте сюда ссылку на asciinema‑запись с демонстрацией:
+![Demo](test.gif)
+
 - CRUD
 - подтверждение `drop_table` / `delete`
 - вывод времени `log_time`
