@@ -4,12 +4,21 @@ from typing import Any
 
 
 def parse_literal(token: str) -> Any:
-    """
-    Parse a literal from user input.
-    Rules (simplified):
-    - strings MUST be in double quotes: "Sergei"
-    - bool: true/false (case-insensitive)
-    - int: digits with optional leading '-'
+    """Parse a literal token from user input.
+
+    Supported literals:
+    - strings in double quotes: "Sergei"
+    - booleans: true/false (case-insensitive)
+    - integers: 0, 28, -5
+
+    Args:
+        token: Raw token from user input.
+
+    Returns:
+        Parsed Python value (str, bool or int).
+
+    Raises:
+        ValueError: If token cannot be parsed.
     """
     token = token.strip()
     if len(token) >= 2 and token[0] == '"' and token[-1] == '"':
@@ -35,9 +44,13 @@ def parse_literal(token: str) -> Any:
 
 
 def _split_commas_preserve_quotes(line: str) -> list[str]:
-    """
-    Split by commas respecting double quotes and preserving them.
-    Example: '"Sergei", 28, true' -> ['"Sergei"', '28', 'true']
+    """Split a comma-separated list preserving quoted substrings.
+
+    Args:
+        line: Raw comma-separated expression.
+
+    Returns:
+        List of tokens with surrounding quotes preserved for strings.
     """
     out: list[str] = []
     buf: list[str] = []
@@ -64,13 +77,36 @@ def _split_commas_preserve_quotes(line: str) -> list[str]:
 
 
 def parse_values(inner: str) -> list[Any]:
-    """Parse values inside VALUES(...)."""
+    """Parse values inside VALUES(...).
+
+    Args:
+        inner: Content inside parentheses.
+
+    Returns:
+        List of parsed values.
+
+    Raises:
+        ValueError: If any value token is invalid.
+    """
     parts = _split_commas_preserve_quotes(inner)
     return [parse_literal(p) for p in parts]
 
 
 def parse_set_clause(expr: str) -> dict[str, Any]:
-    """Parse SET clause: 'age = 29, name = \"Sergei\"' -> {'age': 29, 'name': 'Sergei'}"""
+    """Parse SET clause into a dict.
+
+    Example:
+        age = 29, name = "Sergei" -> {"age": 29, "name": "Sergei"}
+
+    Args:
+        expr: Raw expression after keyword SET.
+
+    Returns:
+        Dict mapping column name to parsed value.
+
+    Raises:
+        ValueError: If expression format is invalid.
+    """
     assignments = _split_commas_preserve_quotes(expr)
     result: dict[str, Any] = {}
     for a in assignments:
@@ -85,7 +121,20 @@ def parse_set_clause(expr: str) -> dict[str, Any]:
 
 
 def parse_where_clause(expr: str) -> dict[str, Any]:
-    """Parse WHERE clause: 'age = 28' -> {'age': 28}. Only single condition supported."""
+    """Parse WHERE clause into a dict with a single equality condition.
+
+    Example:
+        age = 28 -> {"age": 28}
+
+    Args:
+        expr: Raw expression after keyword WHERE.
+
+    Returns:
+        Dict with single condition.
+
+    Raises:
+        ValueError: If expression format is invalid.
+    """
     if "=" not in expr:
         raise ValueError('Некорректное значение: "where". Попробуйте снова.')
     left, right = expr.split("=", 1)

@@ -19,6 +19,7 @@ _select_cache = create_cacher()
 
 
 def print_help() -> None:
+    """Print help information about available commands."""
     print("\n***Операции с данными***\n")
     print("Функции:")
     print('<command> insert into <имя_таблицы> values ("<str>", 28, true) - создать запись.')
@@ -41,11 +42,26 @@ def print_help() -> None:
 
 
 def _split_command(user_input: str) -> list[str]:
+    """Split user input into tokens.
+
+    Args:
+        user_input: Raw input string.
+
+    Returns:
+        List of tokens.
+
+    Raises:
+        ValueError: If shlex parsing fails.
+    """
     posix_mode = os.name != "nt"
     return shlex.split(user_input, posix=posix_mode)
 
 
 def run() -> None:
+    """Run the main interactive loop.
+
+    Reads commands from user, executes them and prints results.
+    """
     print("***База данных***")
     print_help()
 
@@ -141,6 +157,7 @@ def run() -> None:
                 cache_key = (table_name, where_raw or "", sig)
 
                 def _compute() -> list[dict]:
+                    """Compute select result for caching."""
                     return select(table_data, where_clause) or []
 
                 rows = _select_cache(cache_key, _compute)

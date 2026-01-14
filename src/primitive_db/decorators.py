@@ -9,10 +9,16 @@ T = TypeVar("T")
 
 
 def handle_db_errors(func: Callable[..., T]) -> Callable[..., T | None]:
-    """
-    Декоратор для централизованной обработки ошибок.
-    Перехватывает KeyError, ValueError, FileNotFoundError и печатает сообщение.
-    На ошибке возвращает None.
+    """Handle common DB errors for a function.
+
+    Wraps a callable into a try/except block and prints user-friendly messages.
+    On handled errors returns None.
+
+    Args:
+        func: Function to wrap.
+
+    Returns:
+        Wrapped function that returns original result or None on handled errors.
     """
 
     @functools.wraps(func)
@@ -28,7 +34,7 @@ def handle_db_errors(func: Callable[..., T]) -> Callable[..., T | None]:
         except ValueError as e:
             print(f"Ошибка валидации: {e}")
             return None
-        except Exception as e:  # noqa: BLE001 - по заданию нужна общая ветка
+        except Exception as e:  # noqa: BLE001
             print(f"Произошла непредвиденная ошибка: {e}")
             return None
 
@@ -36,9 +42,13 @@ def handle_db_errors(func: Callable[..., T]) -> Callable[..., T | None]:
 
 
 def confirm_action(action_name: str) -> Callable[[Callable[..., T]], Callable[..., T | None]]:
-    """
-    Фабрика декораторов. Запрашивает подтверждение для опасных операций.
-    Если пользователь вводит не 'y' (регистр не важен) — операция отменяется и возвращается None.
+    """Create a decorator that asks user confirmation before calling a function.
+
+    Args:
+        action_name: Human readable action name shown in prompt.
+
+    Returns:
+        Decorator that returns None when user cancels action (anything except "y").
     """
 
     def decorator(func: Callable[..., T]) -> Callable[..., T | None]:
@@ -56,7 +66,14 @@ def confirm_action(action_name: str) -> Callable[[Callable[..., T]], Callable[..
 
 
 def log_time(func: Callable[..., T]) -> Callable[..., T]:
-    """Декоратор: измеряет время выполнения и печатает его в консоль."""
+    """Measure function execution time and print it.
+
+    Args:
+        func: Function to wrap.
+
+    Returns:
+        Wrapped function with the same return value.
+    """
 
     @functools.wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> T:
@@ -71,13 +88,23 @@ def log_time(func: Callable[..., T]) -> Callable[..., T]:
 
 
 def create_cacher() -> Callable[[Any, Callable[[], T]], T]:
-    """
-    Возвращает функцию cache_result(key, value_func), которая кэширует результаты по ключу
-    в замыкании.
+    """Create a closure-based cacher.
+
+    Returns:
+        Function cache_result(key, value_func) that caches computed values by key.
     """
     cache: dict[Any, Any] = {}
 
     def cache_result(key: Any, value_func: Callable[[], T]) -> T:
+        """Get cached value for key or compute and store it.
+
+        Args:
+            key: Cache key.
+            value_func: Function to compute value when key is missing.
+
+        Returns:
+            Cached or computed value.
+        """
         if key in cache:
             return cache[key]
         value = value_func()

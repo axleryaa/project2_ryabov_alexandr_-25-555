@@ -8,9 +8,13 @@ SUPPORTED_TYPES = {"int", "str", "bool"}
 
 
 def _parse_column_token(token: str) -> tuple[str, str] | None:
-    """
-    Parse token like 'name:str' -> ('name', 'str').
-    Return None if format invalid.
+    """Parse a column definition token.
+
+    Args:
+        token: Column token in format "name:type".
+
+    Returns:
+        Tuple (name, type) on success, otherwise None.
     """
     if ":" not in token:
         return None
@@ -28,11 +32,20 @@ def create_table(
     table_name: str,
     columns: list[str],
 ) -> dict[str, Any]:
-    """
-    Create a table with given name and list of columns tokens ['name:str', ...].
-    - Auto-adds 'ID:int' at beginning.
-    - Validates supported types: int/str/bool.
-    - Raises ValueError with user-friendly message on errors.
+    """Create a new table in metadata.
+
+    The table schema is stored in metadata and always includes the first column "ID:int".
+
+    Args:
+        metadata: Current metadata dict.
+        table_name: New table name.
+        columns: List of column tokens like ["name:str", "age:int"] (without ID).
+
+    Returns:
+        Updated metadata dict, or None if an error was handled by decorator.
+
+    Raises:
+        ValueError: When table already exists or schema is invalid.
     """
     tables = metadata.setdefault("tables", {})
 
@@ -71,7 +84,18 @@ def create_table(
 @confirm_action("удаление таблицы")
 @handle_db_errors
 def drop_table(metadata: dict[str, Any], table_name: str) -> dict[str, Any]:
-    """Drop table from metadata. Raises ValueError if not exists."""
+    """Drop a table from metadata.
+
+    Args:
+        metadata: Current metadata dict.
+        table_name: Table name to drop.
+
+    Returns:
+        Updated metadata dict, or None if cancelled/handled.
+
+    Raises:
+        ValueError: If table does not exist.
+    """
     tables = metadata.setdefault("tables", {})
 
     if table_name not in tables:
@@ -82,7 +106,14 @@ def drop_table(metadata: dict[str, Any], table_name: str) -> dict[str, Any]:
 
 
 def list_tables(metadata: dict[str, Any]) -> list[str]:
-    """Return list of table names (sorted)."""
+    """Return sorted list of table names.
+
+    Args:
+        metadata: Current metadata dict.
+
+    Returns:
+        Sorted list of table names.
+    """
     tables = metadata.get("tables", {})
     if not isinstance(tables, dict):
         return []
@@ -90,6 +121,18 @@ def list_tables(metadata: dict[str, Any]) -> list[str]:
 
 
 def _get_table_columns(metadata: dict[str, Any], table_name: str) -> list[dict[str, str]]:
+    """Get schema columns for a table.
+
+    Args:
+        metadata: Current metadata dict.
+        table_name: Table name.
+
+    Returns:
+        List of column definitions like [{"name": "ID", "type": "int"}, ...].
+
+    Raises:
+        ValueError: If table does not exist or metadata is corrupted.
+    """
     tables = metadata.get("tables", {})
     if not isinstance(tables, dict) or table_name not in tables:
         raise ValueError(f'Ошибка: Таблица "{table_name}" не существует.')
@@ -100,6 +143,15 @@ def _get_table_columns(metadata: dict[str, Any], table_name: str) -> list[dict[s
 
 
 def _type_check(expected: str, value: Any) -> bool:
+    """Check that a Python value matches a schema type.
+
+    Args:
+        expected: Schema type ("int", "str", "bool").
+        value: Value to validate.
+
+    Returns:
+        True if value matches expected type.
+    """
     if expected == "int":
         return isinstance(value, int) and not isinstance(value, bool)
     if expected == "str":
@@ -110,6 +162,18 @@ def _type_check(expected: str, value: Any) -> bool:
 
 
 def _validate_column_exists(columns: list[dict[str, str]], column_name: str) -> dict[str, str]:
+    """Validate that column exists in schema.
+
+    Args:
+        columns: List of column definitions.
+        column_name: Column name to search.
+
+    Returns:
+        The matching column definition.
+
+    Raises:
+        ValueError: If column does not exist.
+    """
     for c in columns:
         if c.get("name") == column_name:
             return c
@@ -124,9 +188,19 @@ def insert(
     values: list[Any],
     table_data: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """
-    Insert a new row into table_data.
-    values should NOT include ID (it is auto-generated).
+    """Insert a new row into table data.
+
+    Args:
+        metadata: Current metadata dict.
+        table_name: Table name.
+        values: Values for columns excluding ID.
+        table_data: Current table rows.
+
+    Returns:
+        Updated table rows, or None if an error was handled.
+
+    Raises:
+        ValueError: If table/schema is invalid or values don't match schema.
     """
     columns = _get_table_columns(metadata, table_name)
     user_cols = columns[1:]
@@ -153,7 +227,15 @@ def insert(
 @handle_db_errors
 @log_time
 def select(table_data: list[dict[str, Any]], where_clause: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    """Select rows, optionally filtered by a single equality where_clause."""
+    """Select rows from table data.
+
+    Args:
+        table_data: Current table rows.
+        where_clause: Optional single equality filter like {"age": 28}.
+
+    Returns:
+        List of matching rows.
+    """
     if not where_clause:
         return list(table_data)
     (col, expected) = next(iter(where_clause.items()))
@@ -168,7 +250,21 @@ def update(
     set_clause: dict[str, Any],
     where_clause: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Update rows matching where_clause with values from set_clause."""
+    """Update rows matching where_clause with values from set_clause.
+
+    Args:
+        metadata: Current metadata dict.
+        table_name: Table name.
+        table_data: Current table rows.
+        set_clause: Dict of updates like {"age": 29}.
+        where_clause: Single equality condition like {"name": "Sergei"}.
+
+    Returns:
+        Updated table rows, or None if handled.
+
+    Raises:
+        ValueError: If schema/values are invalid.
+    """
     columns = _get_table_columns(metadata, table_name)
 
     where_col, where_val = next(iter(where_clause.items()))
@@ -198,7 +294,20 @@ def delete(
     table_data: list[dict[str, Any]],
     where_clause: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Delete rows matching where_clause."""
+    """Delete rows matching where_clause.
+
+    Args:
+        metadata: Current metadata dict.
+        table_name: Table name.
+        table_data: Current table rows.
+        where_clause: Single equality condition like {"ID": 1}.
+
+    Returns:
+        Updated table rows, or None if cancelled/handled.
+
+    Raises:
+        ValueError: If schema/values are invalid.
+    """
     columns = _get_table_columns(metadata, table_name)
     where_col, where_val = next(iter(where_clause.items()))
     where_def = _validate_column_exists(columns, where_col)
