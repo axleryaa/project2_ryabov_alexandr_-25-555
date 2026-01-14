@@ -21,3 +21,29 @@ def save_metadata(filepath: str, data: dict[str, Any]) -> None:
     path = Path(filepath)
     with path.open("w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+DATA_DIR = Path("data")
+
+
+def _table_data_path(table_name: str) -> Path:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    return DATA_DIR / f"{table_name}.json"
+
+
+def load_table_data(table_name: str) -> list[dict[str, Any]]:
+    """Load table rows from data/<table_name>.json. If file missing/invalid, return empty list."""
+    path = _table_data_path(table_name)
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+    return data if isinstance(data, list) else []
+
+
+def save_table_data(table_name: str, data: list[dict[str, Any]]) -> None:
+    """Save table rows to data/<table_name>.json."""
+    path = _table_data_path(table_name)
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)

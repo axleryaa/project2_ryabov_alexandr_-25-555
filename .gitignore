@@ -5,3 +5,7 @@ __pycache__/
 .ruff_cache/
 test_*.py
 *test*.py
+data/*.json
+tests
+.coverage
+.pytest_cache/

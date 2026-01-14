@@ -39,7 +39,6 @@ def create_table(
     parsed_cols: list[dict[str, str]] = []
     seen_names: set[str] = set()
 
-    # auto ID:int first
     parsed_cols.append({"name": "ID", "type": "int"})
     seen_names.add("ID")
 
@@ -60,7 +59,6 @@ def create_table(
         parsed_cols.append({"name": col_name, "type": col_type})
 
     if len(parsed_cols) == 1:
-        # only ID would exist => user provided no columns
         raise ValueError('Некорректное значение: "columns". Попробуйте снова.')
 
     tables[table_name] = {"columns": parsed_cols}
@@ -84,3 +82,115 @@ def list_tables(metadata: dict[str, Any]) -> list[str]:
     if not isinstance(tables, dict):
         return []
     return sorted(tables.keys())
+
+
+def _get_table_columns(metadata: dict[str, Any], table_name: str) -> list[dict[str, str]]:
+    tables = metadata.get("tables", {})
+    if not isinstance(tables, dict) or table_name not in tables:
+        raise ValueError(f'Ошибка: Таблица "{table_name}" не существует.')
+    cols = tables[table_name].get("columns", [])
+    if not isinstance(cols, list) or not cols:
+        raise ValueError(f'Ошибка: Таблица "{table_name}" повреждена.')
+    return cols
+
+
+def _type_check(expected: str, value: Any) -> bool:
+    if expected == "int":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "str":
+        return isinstance(value, str)
+    if expected == "bool":
+        return isinstance(value, bool)
+    return False
+
+
+def _validate_column_exists(columns: list[dict[str, str]], column_name: str) -> dict[str, str]:
+    for c in columns:
+        if c.get("name") == column_name:
+            return c
+    raise ValueError(f'Ошибка: Столбец "{column_name}" не существует.')
+
+
+def insert(
+    metadata: dict[str, Any],
+    table_name: str,
+    values: list[Any],
+    table_data: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """
+    Insert a new row into table_data.
+    values should NOT include ID (it is auto-generated).
+    """
+    columns = _get_table_columns(metadata, table_name)
+    user_cols = columns[1:]
+
+    if len(values) != len(user_cols):
+        raise ValueError('Некорректное значение: "values". Попробуйте снова.')
+
+    for col_def, v in zip(user_cols, values, strict=True):
+        if not _type_check(col_def["type"], v):
+            raise ValueError(f'Некорректное значение: "{v}". Попробуйте снова.')
+
+    current_ids = [row.get("ID") for row in table_data if isinstance(row, dict)]
+    numeric_ids = [i for i in current_ids if isinstance(i, int) and not isinstance(i, bool)]
+    new_id = (max(numeric_ids) + 1) if numeric_ids else 1
+
+    row: dict[str, Any] = {"ID": new_id}
+    for col_def, v in zip(user_cols, values, strict=True):
+        row[col_def["name"]] = v
+
+    table_data.append(row)
+    return table_data
+
+
+def select(table_data: list[dict[str, Any]], where_clause: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Select rows, optionally filtered by a single equality where_clause."""
+    if not where_clause:
+        return list(table_data)
+    (col, expected) = next(iter(where_clause.items()))
+    return [row for row in table_data if isinstance(row, dict) and row.get(col) == expected]
+
+
+def update(
+    metadata: dict[str, Any],
+    table_name: str,
+    table_data: list[dict[str, Any]],
+    set_clause: dict[str, Any],
+    where_clause: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Update rows matching where_clause with values from set_clause."""
+    columns = _get_table_columns(metadata, table_name)
+
+    where_col, where_val = next(iter(where_clause.items()))
+    where_def = _validate_column_exists(columns, where_col)
+    if not _type_check(where_def["type"], where_val):
+        raise ValueError(f'Некорректное значение: "{where_val}". Попробуйте снова.')
+
+    for col, val in set_clause.items():
+        col_def = _validate_column_exists(columns, col)
+        if not _type_check(col_def["type"], val):
+            raise ValueError(f'Некорректное значение: "{val}". Попробуйте снова.')
+
+    for row in table_data:
+        if not isinstance(row, dict):
+            continue
+        if row.get(where_col) == where_val:
+            for col, val in set_clause.items():
+                row[col] = val
+    return table_data
+
+
+def delete(
+    metadata: dict[str, Any],
+    table_name: str,
+    table_data: list[dict[str, Any]],
+    where_clause: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Delete rows matching where_clause."""
+    columns = _get_table_columns(metadata, table_name)
+    where_col, where_val = next(iter(where_clause.items()))
+    where_def = _validate_column_exists(columns, where_col)
+    if not _type_check(where_def["type"], where_val):
+        raise ValueError(f'Некорректное значение: "{where_val}". Попробуйте снова.')
+
+    return [row for row in table_data if not (isinstance(row, dict) and row.get(where_col) == where_val)]

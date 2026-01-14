@@ -8,7 +8,8 @@ authors = [
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "prompt (>=0.4.1,<0.5.0)"
+    "prompt (>=0.4.1,<0.5.0)",
+    "prettytable (>=3.17.0,<4.0.0)"
 ]
 
 packages = [
@@ -23,8 +24,11 @@ build-backend = "poetry.core.masonry.api"
 package-mode = true
 
 [project.scripts]
-project = "primitive_db.main:main" 
+database = "primitive_db.main:main"
+project = "primitive_db.main:main"
 [dependency-groups]
 dev = [
-    "ruff (>=0.14.11,<0.15.0)"
+    "ruff (>=0.14.11,<0.15.0)",
+    "pytest (>=9.0.2,<10.0.0)",
+    "pytest-cov (>=7.0.0,<8.0.0)"
 ]
