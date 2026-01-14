@@ -8,11 +8,13 @@ import prompt
 from prettytable import PrettyTable
 
 from primitive_db.core import create_table, delete, drop_table, insert, list_tables, select, update
+from primitive_db.decorators import create_cacher
 from primitive_db.parser import parse_set_clause, parse_values, parse_where_clause
-from primitive_db.utils import load_metadata, load_table_data, save_metadata, save_table_data
+from primitive_db.utils import DATA_DIR, load_metadata, load_table_data, save_metadata, save_table_data
 
 
 METADATA_FILE = "db_meta.json"
+_select_cache = create_cacher()
 
 
 def print_help() -> None:
@@ -87,6 +89,8 @@ def run() -> None:
                 columns = parts[2:]
 
                 metadata = create_table(metadata, table_name, columns)
+                if metadata is None:
+                    continue
                 save_metadata(METADATA_FILE, metadata)
 
                 cols = metadata["tables"][table_name]["columns"]
@@ -101,6 +105,8 @@ def run() -> None:
 
                 table_name = parts[1]
                 metadata = drop_table(metadata, table_name)
+                if metadata is None:
+                    continue
                 save_metadata(METADATA_FILE, metadata)
                 print(f'Таблица "{table_name}" успешно удалена.')
                 continue
@@ -111,6 +117,8 @@ def run() -> None:
                 values = parse_values(m.group(2))
                 table_data = load_table_data(table_name)
                 table_data = insert(metadata, table_name, values, table_data)
+                if table_data is None:
+                    continue
                 save_table_data(table_name, table_data)
                 new_id = max((row.get("ID", 0) for row in table_data if isinstance(row, dict)), default=0)
                 print(f'Запись с ID={new_id} успешно добавлена в таблицу "{table_name}".')
@@ -122,7 +130,19 @@ def run() -> None:
                 where_raw = m.group(2)
                 table_data = load_table_data(table_name)
                 where_clause = parse_where_clause(where_raw) if where_raw else None
-                rows = select(table_data, where_clause)
+                data_path = DATA_DIR / f"{table_name}.json"
+                try:
+                    st = data_path.stat()
+                    sig = (st.st_mtime_ns, st.st_size)
+                except FileNotFoundError:
+                    sig = (0, 0)
+
+                cache_key = (table_name, where_raw or "", sig)
+
+                def _compute() -> list[dict]:
+                    return select(table_data, where_clause) or []
+
+                rows = _select_cache(cache_key, _compute)
 
                 cols = metadata.get("tables", {}).get(table_name, {}).get("columns", [])
                 headers = [c.get("name") for c in cols if isinstance(c, dict) and c.get("name")]
@@ -147,10 +167,12 @@ def run() -> None:
                 where_clause = parse_where_clause(m.group(3))
 
                 table_data = load_table_data(table_name)
-                matched = select(table_data, where_clause)
+                matched = select(table_data, where_clause) or []
                 ids = [r.get("ID") for r in matched if isinstance(r, dict) and isinstance(r.get("ID"), int)]
 
                 table_data = update(metadata, table_name, table_data, set_clause, where_clause)
+                if table_data is None:
+                    continue
                 save_table_data(table_name, table_data)
 
                 if not ids:
@@ -168,10 +190,12 @@ def run() -> None:
                 where_clause = parse_where_clause(m.group(2))
 
                 table_data = load_table_data(table_name)
-                matched = select(table_data, where_clause)
+                matched = select(table_data, where_clause) or []
                 ids = [r.get("ID") for r in matched if isinstance(r, dict) and isinstance(r.get("ID"), int)]
 
                 table_data = delete(metadata, table_name, table_data, where_clause)
+                if table_data is None:
+                    continue
                 save_table_data(table_name, table_data)
 
                 if not ids:

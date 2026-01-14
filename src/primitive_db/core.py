@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from primitive_db.decorators import confirm_action, handle_db_errors, log_time
+
 SUPPORTED_TYPES = {"int", "str", "bool"}
 
 
@@ -20,6 +22,7 @@ def _parse_column_token(token: str) -> tuple[str, str] | None:
     return name, col_type
 
 
+@handle_db_errors
 def create_table(
     metadata: dict[str, Any],
     table_name: str,
@@ -65,6 +68,8 @@ def create_table(
     return metadata
 
 
+@confirm_action("удаление таблицы")
+@handle_db_errors
 def drop_table(metadata: dict[str, Any], table_name: str) -> dict[str, Any]:
     """Drop table from metadata. Raises ValueError if not exists."""
     tables = metadata.setdefault("tables", {})
@@ -111,6 +116,8 @@ def _validate_column_exists(columns: list[dict[str, str]], column_name: str) -> 
     raise ValueError(f'Ошибка: Столбец "{column_name}" не существует.')
 
 
+@handle_db_errors
+@log_time
 def insert(
     metadata: dict[str, Any],
     table_name: str,
@@ -143,6 +150,8 @@ def insert(
     return table_data
 
 
+@handle_db_errors
+@log_time
 def select(table_data: list[dict[str, Any]], where_clause: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Select rows, optionally filtered by a single equality where_clause."""
     if not where_clause:
@@ -151,6 +160,7 @@ def select(table_data: list[dict[str, Any]], where_clause: dict[str, Any] | None
     return [row for row in table_data if isinstance(row, dict) and row.get(col) == expected]
 
 
+@handle_db_errors
 def update(
     metadata: dict[str, Any],
     table_name: str,
@@ -180,6 +190,8 @@ def update(
     return table_data
 
 
+@confirm_action("удаление записи")
+@handle_db_errors
 def delete(
     metadata: dict[str, Any],
     table_name: str,

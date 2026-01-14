@@ -23,7 +23,7 @@ def parse_literal(token: str) -> Any:
 
     try:
         if token.startswith(("+", "-")):
-            sign, rest = token[0], token[1:]
+            rest = token[1:]
             if rest.isdigit():
                 return int(token)
         if token.isdigit():

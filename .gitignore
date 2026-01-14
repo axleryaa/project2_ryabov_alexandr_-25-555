@@ -1,4 +1,5 @@
 .venv/
+.venv_pkgtest/
 dist/
 __pycache__/
 *.pyc
@@ -8,4 +9,6 @@ test_*.py
 data/*.json
 tests
 .coverage
+.coverage.*
 .pytest_cache/
+htmlcov/
