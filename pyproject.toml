@@ -1,7 +1,7 @@
 [project]
 name = "primitive-db"
 version = "0.1.0"
-description = ""
+description = "Console mini database with tables and CRUD operations"
 authors = [
     {name = "Александр Рябов",email = "alexander.ryabov02@mail.ru"}
 ]
@@ -12,23 +12,21 @@ dependencies = [
     "prettytable (>=3.17.0,<4.0.0)"
 ]
 
-packages = [
-    { include = "primitive_db", from = "src" },
-]
-
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
 
 [tool.poetry]
 package-mode = true
+packages = [
+    { include = "primitive_db", from = "src" },
+]
 
 [project.scripts]
 database = "primitive_db.main:main"
 project = "primitive_db.main:main"
-[dependency-groups]
-dev = [
-    "ruff (>=0.14.11,<0.15.0)",
-    "pytest (>=9.0.2,<10.0.0)",
-    "pytest-cov (>=7.0.0,<8.0.0)"
-]
+
+[tool.poetry.group.dev.dependencies]
+ruff = ">=0.14.11,<0.15.0"
+pytest = ">=9.0.2,<10.0.0"
+pytest-cov = ">=7.0.0,<8.0.0"

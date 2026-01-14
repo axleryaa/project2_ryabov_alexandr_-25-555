@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from primitive_db.constants import DATA_DIR
+
 
 def load_metadata(filepath: str) -> dict[str, Any]:
     """Load metadata from JSON file. If file does not exist or is invalid, return empty dict."""
@@ -21,10 +23,6 @@ def save_metadata(filepath: str, data: dict[str, Any]) -> None:
     path = Path(filepath)
     with path.open("w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
-
-
-DATA_DIR = Path("data")
-
 
 def _table_data_path(table_name: str) -> Path:
     DATA_DIR.mkdir(parents=True, exist_ok=True)

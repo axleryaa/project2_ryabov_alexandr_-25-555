@@ -7,6 +7,9 @@ project:
 database:
 	poetry run database
 
+run:
+	poetry run database
+
 build:
 	poetry build
 

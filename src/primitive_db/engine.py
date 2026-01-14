@@ -7,13 +7,14 @@ import shlex
 import prompt
 from prettytable import PrettyTable
 
+from primitive_db.constants import DATA_DIR, META_FILE, PROMPT_TEXT
 from primitive_db.core import create_table, delete, drop_table, insert, list_tables, select, update
 from primitive_db.decorators import create_cacher
 from primitive_db.parser import parse_set_clause, parse_values, parse_where_clause
-from primitive_db.utils import DATA_DIR, load_metadata, load_table_data, save_metadata, save_table_data
+from primitive_db.utils import load_metadata, load_table_data, save_metadata, save_table_data
 
 
-METADATA_FILE = "db_meta.json"
+METADATA_FILE = META_FILE
 _select_cache = create_cacher()
 
 
@@ -51,7 +52,7 @@ def run() -> None:
     while True:
         metadata = load_metadata(METADATA_FILE)
 
-        user_input = prompt.string(">>>Введите команду: ").strip()
+        user_input = prompt.string(PROMPT_TEXT).strip()
         if not user_input:
             continue
 
